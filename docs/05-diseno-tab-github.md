@@ -31,16 +31,17 @@ Base: `https://api.github.com` con cabeceras `Accept: application/vnd.github+jso
 | Dato | Endpoint | Notas |
 |---|---|---|
 | Perfil | `GET /user` (autenticado) o `GET /users/{login}` | avatar_url, name, login, bio, public_repos, followers, following, html_url |
-| Repos | `GET /user/repos?sort=updated&per_page=10` o `GET /users/{login}/repos?...` | name, description, language, stargazers_count, forks_count, private, updated_at, html_url |
+| Repos | `GET /user/repos?sort=updated&per_page=12` o `GET /users/{login}/repos?...` | name, description, language, stargazers_count, forks_count, private, archived, updated_at, html_url |
 | Notificaciones | `GET /notifications` (requiere token + scope) | Solo mostrar contador/lista; no modificar |
 | Eventos/actividad | `GET /users/{login}/events/public?per_page=10` | Push/PR/issues recientes |
 | Rate limit | Cabeceras `x-ratelimit-remaining`, `x-ratelimit-reset`, `x-ratelimit-limit` de cada respuesta | Mostrar aviso si queda poco; backoff |
 | Contribuciones | GraphQL `contributionsCollection` (`from`, `to`) | Requiere token; opcional Fase 2 |
 
-- Paginación: en Fase 1 limitar a `per_page=10..20`; "ver más en GitHub" enlaza al perfil.
+- Paginación: en Fase 1 se limita a `per_page=12`; "abrir perfil" enlaza a GitHub. El script implementado es
+  `scripts/github/fetch.py` (Python stdlib), que devuelve un único objeto JSON por stdout.
 - Peticiones en un solo proceso (script `curl` + `jq` o un pequeño script Python) que devuelva un JSON
   agregado, para no lanzar 5 procesos por refresco; alternativa: un `Process` por endpoint. Decidir en Fase 1;
-  preferible un script auxiliar `scripts/github-fetch.sh`/`.py` o `curl` con `-K -` para el token.
+  preferible un script auxiliar (`scripts/github/fetch.py`, ya implementado) o `curl` con `-K -` para el token.
 - Apertura de enlaces: `Qt.openUrlExternally(url)` (o `Quickshell.execDetached(["xdg-open", url])`).
 
 ## Servicio `GitHub.qml` (singleton)
@@ -49,30 +50,39 @@ Responsabilidades y API propuesta (se implementa en Fase 1):
 
 ```qml
 pragma Singleton
-// properties
-property bool enabled: true
+// propiedades principales
+property bool enabled: true          // solo config.json (no switch en la UI)
 property bool ready: false
 property bool loading: false
-property string error: ""            // "", "no-token", "rate-limit", "network", "auth"
+property bool authenticated: false
+property string error: ""            // "", "no-token", "auth", "rate-limit", "not-found", "network", "http", "unknown"
+property string errorDetail: ""
 property var profile: ({})
 property var repos: []
-property var notifications: []
-property int rateRemaining: -1
-property string lastUpdated: ""
-property string configPath: ...      // ~/.config/illogical-impulse/github/config.json
-property string cachePath: ...       // ~/.local/state/quickshell/user/github/cache.json
+property var rate: ({})              // limit, remaining, reset (epoch s)
+property double lastUpdated: 0       // epoch ms
+property double lastAttempt: 0
+property bool hasCache: false
+property int refreshInterval: 10     // minutos (1–1440)
 
-function refresh(force: bool)        // carga caché primero, luego red
-function saveToken(token: string)    // secret-tool store (enmascarado)
+function refresh()                   // consulta en red (si no está ya cargando)
+function ensureFresh()               // refresca si toca por intervalo/errores
+function saveToken(value)            // secret-tool store por stdin
 function clearToken()
-function setUsername(login: string)
-function openSettings() / popup controlado por la página
+function setUsername(value)          // guarda y refresca
+function setRefreshInterval(minutes)
+// setEnabled(bool) existe por si se integra en ajustes en Fase 2
 ```
 
-- **Refresco**: al abrir la pestaña por primera vez (lazy), botón manual y `Timer` configurable (por defecto
-  15 min) **solo si la pestaña está visible/activa**; nunca antes de `Config.ready`.
-- **Caché**: `~/.local/state/quickshell/user/github/cache.json` (o `Directories.state + "/user/github/cache.json"`),
-  `chmod 600` por si acaso; se muestra al instante y se revalida en segundo plano.
+- **Refresco**: `ensureFresh()` al abrir la pestaña por primera vez (lazy), botón manual y `Timer`
+  configurable (por defecto **10 min**) **solo si la pestaña está visible/activa**. El estado no depende
+  de `Config.ready`.
+- **Caché**: `~/.local/state/quickshell/user/github/cache.json` vía `Directories.state + "/user/github"`; se
+  muestra al instante y se revalida en segundo plano. Solo contiene perfil, repos y rate limit: nunca el token.
+- **Config**: `~/.config/illogical-impulse/github/config.json` con `FileView` + `JsonAdapter` propios
+  (`enabled`, `username`, `refreshInterval`). `enabled: false` (requiere reiniciar el shell) oculta la
+  pestaña; no se ofrece interruptor dentro de la propia pestaña porque al ocultarla se perdería el acceso
+  a sus ajustes.
 - **Errores**: no lanzar excepciones no capturadas; estados QML explícitos; si `curl` falla o devuelve 401/403,
   mantener últimos datos y mostrar banner discreto.
 - **Sin dependencias nuevas obligatorias**: `curl` y `jq` ya están instalados; `python3` disponible para el
@@ -82,10 +92,10 @@ function openSettings() / popup controlado por la página
 
 ```
 ┌──────────────────────────────────────────┐
-│ [avatar]  Nombre              [⚙] [↻]   │  ← GithubProfileHeader
+│ [avatar]  Nombre           [↻][↗][⚙]    │  ← GithubProfileHeader
 │           @login · bio breve             │
 │  ┌────────┐ ┌────────┐ ┌────────┐        │
-│  │ Repos  │ │Seguid. │ │Notif.  │        │  ← GithubStatCard (RippleButton)
+│  │ Repos  │ │Seguid. │ │Sigui.  │        │  ← GithubStatCard
 │  └────────┘ └────────┘ └────────┘        │
 │  [Resumen] [Repos] [Actividad]           │  ← filtro interno opcional (no Toolbar principal)
 │  ┌────────────────────────────────────┐  │
@@ -106,8 +116,10 @@ function openSettings() / popup controlado por la página
   (`JetBrains Mono NF` ya está configurado como `iconNerd`). La pestaña usa `materialSymbol` en
   `ToolbarTabButton`, así que un SVG requiere extender el delegate o aceptar un icono genérico (`code`,
   `terminal`, `bug_report`) en el botón y el logo en el header.
-- El componente `GithubSettingsPopover.qml` (token, usuario público, intervalo, activar/desactivar pestaña,
-  limpiar caché) se abre desde el engranaje del header; no modifica la app de ajustes global.
+- El componente `GithubSettings.qml` (token, usuario público, intervalo, enlaces a tokens de GitHub) se
+  abre como overlay dentro de la página desde el engranaje del header; no modifica la app de ajustes global.
+  Incluye estados de feedback para guardar/borrar token. Para ocultar la pestaña se edita `enabled` en
+  `github/config.json` y se reinicia el shell.
 
 ## Estados a cubrir
 

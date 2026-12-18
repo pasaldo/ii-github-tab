@@ -2,10 +2,11 @@
 
 Pestaña de GitHub para el sidebar izquierdo del shell **end-4 (`ii`)** sobre Hyprland (CachyOS).
 
-> **Estado actual: Fase 0 — análisis y diseño.**
-> Todavía **no se ha modificado nada** en `~/.config`. Este repositorio solo contiene la
-> documentación de arquitectura, los puntos de integración detectados y la estrategia para
-> integrar la pestaña sin romper funcionalidades existentes ni las actualizaciones de end-4.
+> **Estado actual: Fase 1 implementada en este repositorio, pendiente de instalar.**
+> Todavía **no se ha modificado nada** en `~/.config`. El código de la pestaña, el script de consulta,
+> los parches mínimos y los scripts `apply` / `revert` / `verify` están en `overlay/`, `patches/` y
+> `scripts/`. Las pruebas de API y de aplicar/revertir sobre una copia temporal ya pasan; falta la
+> validación visual en una sesión Quickshell aislada y la instalación real (con aprobación).
 
 ## Entorno detectado (18/12/2026)
 
@@ -33,9 +34,9 @@ Pestaña de GitHub para el sidebar izquierdo del shell **end-4 (`ii`)** sobre Hy
    - `~/.config/quickshell/ii/services/GitHub.qml` → singleton de datos/API (autodetectado por `import qs.services`).
    - Configuración propia en `~/.config/illogical-impulse/github/config.json` (no tocar `config.json` ni `Config.qml`
      en la primera fase) y caché en `~/.local/state/quickshell/user/github/`.
-3. **Un único punto de parche upstream** en fase 1: añadir la pestaña en `SidebarLeftContent.qml`
-   (lista de botones + `contentChildren` del `SwipeView`). Opcionalmente un segundo parche mínimo en
-   `LeftSidebarButton.qml` solo si todas las demás pestañas están desactivadas.
+3. **Dos parches upstream mínimos**: `SidebarLeftContent.qml` (botón + página + arreglo del placeholder e
+   índice al desactivar) y `LeftSidebarButton.qml` (una línea, para que el botón de distro siga visible si
+   GitHub es la única pestaña activa).
 4. **Aplicación no destructiva**: scripts `apply` / `revert` / `verify` que hacen backup, comprueban la
    versión upstream (hash) antes de parchear y permiten volver atrás en segundos. Las actualizaciones de
    end-4 se hacen con `rsync -a` (sin `--delete`): los archivos nuevos sobreviven, pero los archivos
@@ -55,8 +56,13 @@ ii-github-tab/
 │   ├── 04-estrategia-anti-rotura.md   ← backups, parches idempotentes, rollback y updates
 │   ├── 05-diseno-tab-github.md        ← API, autenticación, datos, UI y caché
 │   └── 06-plan-de-trabajo.md          ← fases, pruebas aisladas y decisiones pendientes
-├── overlay/                           ← (vacío) espejo de los archivos que se instalarán en Fase 1
-└── scripts/                           ← (vacío) apply / revert / verify que se escribirán en Fase 1
+├── overlay/                           ← archivos nuevos a copiar en ~/.config/quickshell/ii
+│   └── quickshell/ii/
+│       ├── services/GitHub.qml
+│       ├── scripts/github/fetch.py
+│       └── modules/ii/sidebarLeft/github/*.qml
+├── patches/                           ← diffs unificados contra el commit base cbd6bd02 + baseline.sha256
+└── scripts/                           ← lib.sh, apply.sh, revert.sh, verify.sh
 ```
 
 ## Regla de oro de este proyecto
@@ -69,8 +75,22 @@ ii-github-tab/
 ~/.config/illogical-impulse/config.json       → no editar a mano; no meter claves que Config.qml no declare
 ```
 
+## Uso (cuando se apruebe la instalación)
+
+```bash
+cd ~/Documentos/"Proyecto predeterminado"/ii-github-tab
+./scripts/apply.sh --dry-run   # simula: no modifica nada
+./scripts/apply.sh             # backup + copia overlay + parches (idempotente)
+./scripts/verify.sh            # comprueba estado; no modifica nada
+./scripts/revert.sh            # restaura upstream y retira los archivos nuevos
+```
+
+Tras aplicar, reiniciar el shell con `Ctrl+Super+R`. El token PAT se guarda en el keyring del sistema
+(`secret-tool`, servicio `ii-github-tab`) desde el engranaje de la pestaña; nunca se escribe en JSON ni
+se pasa por argumentos de proceso. La configuración propia vive en
+`~/.config/illogical-impulse/github/config.json` (`enabled`, `username`, `refreshInterval`).
+
 ## Próximo paso
 
-Revisar `docs/03-puntos-de-integracion.md` y `docs/06-plan-de-trabajo.md`, confirmar las decisiones
-pendientes (método de autenticación, secciones a mostrar y si se quiere o no tocar `Config.qml`) y pasar
-a la Fase 1: crear el esqueleto en `overlay/` y los scripts, aún sin instalarlo.
+Probar el QML en una copia aislada de Quickshell (con el shell principal detenido) y, con el visto bueno
+del usuario, ejecutar `./scripts/apply.sh` y reiniciar con `Ctrl+Super+R`.

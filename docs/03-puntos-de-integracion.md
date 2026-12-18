@@ -15,13 +15,14 @@ El sidebar izquierdo ya es un contenedor de pestañas (`AI`, `Translator`, `Anim
 |---|---|
 | `~/.config/quickshell/ii/services/GitHub.qml` | Singleton: auth, llamadas API, caché, estado, rate limit |
 | `~/.config/quickshell/ii/modules/ii/sidebarLeft/github/GithubPage.qml` | Página raíz de la pestaña |
-| `.../github/GithubProfileHeader.qml` | Avatar, nombre, login, bio, seguidores |
-| `.../github/GithubStatCard.qml` | Tarjetas de métricas (repos, estrellas, notificaciones) |
-| `.../github/GithubRepoList.qml` / `GithubRepoItem.qml` | Lista de repositorios |
-| `.../github/GithubSettingsPopover.qml` | Token/intervalo/refresco desde la propia pestaña |
+| `.../github/GithubProfileHeader.qml` | Avatar, nombre, login, bio y botones (refrescar/abrir/ajustes) |
+| `.../github/GithubStatCard.qml` | Tarjetas de métricas (repositorios, seguidores, siguiendo) |
+| `.../github/GithubRepoList.qml` / `GithubRepoItem.qml` | Lista de repositorios recientes |
+| `.../github/GithubSettings.qml` | Token, usuario público e intervalo desde la propia pestaña |
 | `~/.config/illogical-impulse/github/config.json` | Config propia (se crea al guardar) |
 | `~/.local/state/quickshell/user/github/cache.json` | Caché de respuestas API (se crea solo) |
-| `assets/icons/github-symbolic.svg` (opcional) | Icono de marca si no se usa glifo Nerd Font |
+| `~/.config/quickshell/ii/scripts/github/fetch.py` | Script auxiliar (Python stdlib) que consulta la API y devuelve un JSON |
+| `assets/icons/github-symbolic.svg` | **Ya existe upstream**: se reutiliza en el header; no se crea archivo nuevo |
 
 **Punto de parche upstream (1 archivo):**
 
@@ -49,19 +50,19 @@ Cambios conceptuales mínimos:
 Notas importantes de este archivo:
 - `tabButtonList` y `contentChildren` se construyen con arrays condicionales paralelos; el orden debe
   coincidir siempre (si no, el índice de pestaña apunta a la página equivocada).
-- El `placeholder` existente solo aparece cuando no hay ninguna pestaña; si GitHub es la única activa,
-  no debe mostrarse. La condición actual (`tabButtonList.length === 0 || (todas desactivadas)`) ya lo cubre
-  si se añade GitHub a la lógica con cuidado; hay que revisarla al aplicar el parche.
+- El `placeholder` existente solo aparece cuando no hay ninguna pestaña; el parche corrige además el orden
+  de `contentChildren` (`anime` solo si `animeEnabled && !animeCloset`, luego `github`, y `placeholder`
+  solo si `tabButtonList.length === 0`).
+- `onGithubEnabledChanged` recoloca `swipeView.currentIndex`/`tabBar.currentIndex` con `Qt.callLater` si
+  la pestaña activa era GitHub al desactivarse, para no dejar índices fuera de rango.
 - `Ctrl+PageUp/PageDown` y el indicador activo se calculan solos a partir de `tabButtonList`.
 
-**Punto de parche opcional (2.º archivo):**
+**Punto de parche 2 (incluido, una línea):**
 
-`~/.config/quickshell/ii/modules/ii/bar/LeftSidebarButton.qml` → `visible: aiChatEnabled || translatorEnabled || animeEnabled || githubEnabled`.
+`~/.config/quickshell/ii/modules/ii/bar/LeftSidebarButton.qml` → `visible: aiChatEnabled || translatorEnabled || animeEnabled || GitHub.enabled`.
 
-Sin esto no es un fallo grave: el clic en la zona izquierda de la barra y `Super+A` siguen abriendo el
-sidebar, pero el icono de distro desaparecería si el usuario desactiva AI, traductor y anime. Como por
-defecto `policies.ai = 1` y `policies.weeb = 1`, el botón ya está visible. Se recomienda incluirlo solo si
-se quiere cubrir ese caso borde (es un one-liner).
+Sin esto el icono de distro desaparecería si el usuario desactiva AI, traductor y anime pero deja GitHub
+activo. Es un one-liner y el `verify.sh`/`apply.sh` lo tratan como los demás parches.
 
 **Ventajas:** reutiliza barra + sidebar + atajos + tema; no ocupa espacio extra en la barra; 2-3 puntos de
 parche triviales; fácil de revertir.
@@ -89,7 +90,7 @@ parche triviales; fácil de revertir.
 | `services/GitHub.qml` | Nuevo | Nulo | Sí (carpeta nueva, rsync sin `--delete`) |
 | `modules/ii/sidebarLeft/github/*` | Nuevos | Nulo | Sí |
 | `.../sidebarLeft/SidebarLeftContent.qml` | Parche mínimo | Bajo | **No** → reaplicar tras update |
-| `.../bar/LeftSidebarButton.qml` (opcional) | Parche 1 línea | Bajo | **No** → reaplicar tras update |
+| `.../bar/LeftSidebarButton.qml` | Parche 1 línea | Bajo | **No** → reaplicar tras update |
 | `~/.config/illogical-impulse/github/config.json` | Nuevo (datos) | Nulo | Sí |
 | `~/.config/hypr/custom/keybinds.lua` (opcional, atajo) | Zona de usuario | Nulo | Sí (nunca se sobrescribe) |
 
@@ -106,5 +107,6 @@ parche triviales; fácil de revertir.
 - Con la pestaña añadida, AI / Translator / Anime siguen funcionando y conservan su orden.
 - Si la config propia no existe o no hay token, la pestaña muestra estado vacío/guía y **no** rompe el
   arranque del shell ni el resto de pestañas.
-- Desactivar GitHub en su config propia elimina la pestaña y deja el sidebar exactamente como antes.
+- Desactivar GitHub en su config propia (`"enabled": false` en `github/config.json`, requiere reiniciar)
+  elimina la pestaña y deja el sidebar exactamente como antes.
 - `revert` devuelve los archivos upstream a su hash original.

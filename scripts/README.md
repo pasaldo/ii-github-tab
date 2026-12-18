@@ -1,10 +1,14 @@
-# scripts/ — herramientas de instalación/rollback (aún vacías)
+# scripts/ — instalación, rollback y verificación
 
-En Fase 1 se crearán:
+- `lib.sh` — rutas y funciones compartidas (hashes baseline, detección de parche aplicado).
+- `apply.sh` — valida el baseline, hace backup con timestamp en
+  `~/.local/state/ii-github-tab/backups/`, copia `overlay/` y aplica los parches. Es idempotente.
+  Acepta `--dry-run` y `FORCE=1` (si upstream cambió pero el parche aún aplica limpio).
+- `revert.sh` — restaura los archivos upstream originales, retira los archivos del overlay y conserva
+  config/caché/token. Con `--purge` borra también la config y la caché de GitHub (el token del keyring
+  se elimina aparte).
+- `verify.sh` — solo lectura: parches aplicados, overlay idéntico, sintaxis bash/Python, JSON válidos,
+  proceso `qs` y presencia de token en keyring (sin imprimirlo).
 
-- `apply.sh` — backup + copia de `overlay/` + aplicación de `patches/*.patch` (idempotente, comprueba hashes).
-- `revert.sh` — restaura archivos upstream y retira los archivos nuevos.
-- `verify.sh` — valida hashes, integración y estado de la instancia `qs -c ii`.
-
-No se ha escrito ni ejecutado nada todavía. Nada de esto se aplicará al sistema hasta confirmar las
-decisiones de `docs/06-plan-de-trabajo.md`.
+Ninguno reinicia Quickshell automáticamente. Destino por defecto: `~/.config/quickshell/ii`
+(se puede cambiar con `QS_DIR=...`). No se ha ejecutado nada sobre `~/.config` todavía.

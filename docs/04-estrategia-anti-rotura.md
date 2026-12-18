@@ -3,8 +3,8 @@
 ## Principios
 
 1. **Upstream = solo lectura.** Todo lo nuevo va en archivos/carpetas nuevas bajo `~/.config/quickshell/ii/`.
-2. **Parche mínimo y explícito.** Solo `SidebarLeftContent.qml` (+ opcional `LeftSidebarButton.qml`),
-   guardado como diff unificado en este repo contra el commit base `cbd6bd02`.
+2. **Parche mínimo y explícito.** Solo `SidebarLeftContent.qml` y una línea en `LeftSidebarButton.qml`,
+   guardados como diffs unificados en este repo contra el commit base `cbd6bd02`.
 3. **Fuente de verdad = este repo** (`ii-github-tab/`), no `~/.config`. `apply` copia desde `overlay/` y
    aplica el parche; `revert` deshace.
 4. **Idempotencia.** `apply` comprueba hashes/estado: si ya está aplicado no duplica; si el archivo upstream
@@ -35,33 +35,43 @@ Si `SidebarLeftContent.qml` cambió upstream y el diff ya no aplica limpio:
 `verify.sh` muestra el diff de contexto y se actualiza el parche en `patches/` tras revisar. El código
 propio (servicio + página) no requiere cambios.
 
-## Diseño de scripts (Fase 1, todavía no escritos)
+## Scripts implementados (Fase 1)
 
 ```
 scripts/
-├── apply.sh     # comprueba requisitos, backup, copia overlay/ → destino, aplica parche, recuerda reiniciar
-├── revert.sh    # restaura backups/hashes originales, retira archivos nuevos (pregunta antes)
-└── verify.sh    # hashes vs. baseline, comprobación de imports/IDs, qmllint si está, estado de qs
+├── lib.sh       # rutas y helpers compartidos (baseline, patch aplicado/can aplicarse)
+├── apply.sh     # valida baseline, backup, copia overlay/ → destino, aplica parches, recuerda reiniciar
+├── revert.sh    # restaura originales upstream, retira archivos nuevos; --purge borra config/caché
+└── verify.sh    # solo lectura: parches, overlay, sintaxis bash/Python, JSON, proceso qs y keyring
 ```
 
 - `apply.sh`:
-  - Verifica que existe `~/.config/quickshell/ii` y `qs` en PATH.
-  - Hash SHA-256 de `SidebarLeftContent.qml` (y `LeftSidebarButton.qml` si aplica) contra el baseline
-    guardado en `patches/baseline.sha256`.
-  - Si coincide → `patch`/`git apply`; si ya está aplicado (marcador/detección) → no-op; si difiere → avisa
-    y guarda `.rej`/backup sin dejar el archivo a medias.
-  - Backup en `~/.local/state/ii-github-tab/backups/<timestamp>/`.
-  - Copia `overlay/...` a destino (solo archivos que no existan o idénticos; nunca pisa ediciones ajenas
-    sin backup).
+  - Verifica `~/.config/quickshell/ii`, `patch`, `python3`, `cmp` y avisa si falta `secret-tool`.
+  - Hash SHA-256 de `SidebarLeftContent.qml` y `LeftSidebarButton.qml` contra `patches/baseline.sha256`.
+  - Si el parche ya está aplicado (dry-run inverso) → no lo duplica; si el archivo está en baseline →
+    exige que el parche aplique limpio; si upstream cambió → aborta sin tocar nada salvo `FORCE=1` y que
+    el parche siga aplicando limpio.
+  - Guarda el original en `~/.local/state/ii-github-tab/upstream-originals/` (para `revert`) y una copia
+    con timestamp en `~/.local/state/ii-github-tab/backups/<timestamp>/`. Si un archivo del overlay ya
+    existía con otro contenido, lo respalda en `overlay-originals/` antes de pisarlo.
+  - Copia `overlay/` y aplica los parches con `patch -p1` sin dejar `.rej`; si un parche falla, restaura
+    los archivos ya parcheados en esa ejecución. `--dry-run` muestra el plan sin modificar nada.
   - No reinicia el shell automáticamente; imprime el recordatorio (`Ctrl+Super+R`).
+  - Comprueba también que el repo de dots cacheado (`~/.cache/dots-hyprland/dots/.config/quickshell/ii`)
+    existe; es el fallback de `revert.sh` si faltara el backup.
 - `revert.sh`:
-  - Restaura los archivos upstream desde backup o desde `~/.cache/dots-hyprland/dots/...` (misma versión),
-    elimina `services/GitHub.qml` y `modules/ii/sidebarLeft/github/`, opcionalmente conserva la config/caché.
-  - Vuelve a reiniciar shell (manual).
+  - Restaura los archivos upstream desde `upstream-originals/` o, si falta, desde el repo cacheado de dots
+    (solo si el parche sigue aplicado).
+  - Retira los archivos del overlay listados en `overlay-installed.txt` y, después, restaura cualquier
+    archivo previo del usuario que se hubiera respaldado en `overlay-originals/`.
+  - Conserva config (`~/.config/illogical-impulse/github`), caché y token salvo `--purge` (que borra
+    config y caché; el token del keyring se elimina aparte con `secret-tool clear service ii-github-tab`).
+  - No reinicia el shell automáticamente.
 - `verify.sh`:
-  - Ejecuta `bash -n` de los scripts, `qmllint` si está disponible, `grep` de puntos de integración,
-    comprueba que `qs -c ii` está vivo y que el handler IPC responde. Nunca lanza un segundo `qs` con la
-    misma config.
+  - No modifica nada. Comprueba parches aplicados, overlay idéntico byte a byte, sintaxis bash de los
+    scripts, sintaxis Python de `fetch.py`, JSON válidos (config global, config GitHub y caché), proceso
+    `qs` en ejecución y presencia de token en keyring **sin imprimirlo**.
+  - No valida el render QML en vivo (eso requiere la prueba en una instancia aislada o real).
 
 ## Alternativa de configuración sin tocar `Config.qml`
 
@@ -79,14 +89,15 @@ Ventaja de la Fase 1: menos superficie de parche, menos riesgo, y la app de ajus
 
 ## Seguridad del token
 
-- Guardar el PAT en el keyring de sesión (gnome-keyring) con `secret-tool store --label="ii-github-tab"`
-  (atributos p. ej. `service ii-github-tab`), o reutilizar el patrón de `KeyringStorage` (que guarda un JSON
-  bajo la etiqueta `illogical-impulse Safe Storage`; mejor una entrada propia para no mezclar).
-- **Nunca** en `config.json`, `cache.json`, scripts, historial ni en la línea de comandos de `curl`
-  (visible en `/proc/<pid>/cmdline`). Opciones: `curl -K -` leyendo la cabecera por stdin (`Process.stdinEnabled`),
-  o un script auxiliar que lea `secret-tool lookup` y pase la cabecera por stdin/archivo temporal 600.
-- La respuesta de la API se guarda en caché solo con datos públicos/no sensibles; no cachear el token.
-- Alternativa opcional: detectar `gh` si el usuario lo instala y usar `gh auth token` / `gh api`.
+- Implementado: el PAT se guarda en el keyring de sesión (gnome-keyring) con
+  `secret-tool store --label="ii-github-tab GitHub token" service ii-github-tab`, enviando el secreto por
+  `stdin` (`Process.stdinEnabled` + `write()`) igual que `KeyringStorage`, y se recupera con
+  `secret-tool lookup service ii-github-tab` dentro de `scripts/github/fetch.py`.
+- **Nunca** se escribe en `config.json`, `cache.json`, logs ni argumentos de proceso (no aparece en
+  `/proc/<pid>/cmdline`). `fetch.py` pasa el token a la API solo como cabecera HTTP en memoria.
+- La caché guarda perfil/repos (sin token). El script auxiliar usa solo la biblioteca estándar de Python.
+- Alternativa opcional ya soportada: si no hay token en keyring, `fetch.py` prueba `gh auth token` si `gh`
+  está instalado; si tampoco hay, usa el modo público con `--username` (60 peticiones/hora).
 
 ## Comprobaciones antes de instalar (Fase 1)
 
