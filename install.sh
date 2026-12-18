@@ -10,9 +10,19 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
-VERSION="1.0.0"
-SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
-ROOT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+VERSION="1.1.0"
+SELF_SOURCE="${BASH_SOURCE[0]:-}"
+ROOT_DIR=""
+if [ -n "$SELF_SOURCE" ] && [ -f "$SELF_SOURCE" ]; then
+  SCRIPT_PATH="$(readlink -f "$SELF_SOURCE")"
+  ROOT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+fi
+
+# Solo se usan si install.sh se ejecuta suelto (p. ej. con curl | bash):
+# se descarga el archivo del repositorio a un directorio temporal.
+REPO_SLUG="${II_GITHUB_TAB_REPO:-pasaldo/ii-github-tab}"
+ARCHIVE_URL="${II_GITHUB_TAB_ARCHIVE_URL:-https://github.com/${REPO_SLUG}/archive/HEAD.tar.gz}"
+BOOTSTRAP_TMP_DIR=""
 
 DRY_RUN=0
 ASSUME_YES=0
@@ -25,6 +35,71 @@ QS_DIR_ARG=""
 say()  { printf '%s\n' "$*"; }
 warn() { printf 'AVISO: %s\n' "$*" >&2; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+cleanup_bootstrap() {
+  if [ -n "${BOOTSTRAP_TMP_DIR:-}" ] && [ -d "$BOOTSTRAP_TMP_DIR" ]; then
+    rm -rf "$BOOTSTRAP_TMP_DIR"
+  fi
+}
+
+# ¿Están a mano los archivos del proyecto (overlay, parches y scripts)?
+repo_is_ready() {
+  [ -n "$ROOT_DIR" ] \
+    && [ -f "$ROOT_DIR/scripts/apply.sh" ] \
+    && [ -f "$ROOT_DIR/scripts/verify.sh" ] \
+    && [ -f "$ROOT_DIR/scripts/revert.sh" ] \
+    && [ -f "$ROOT_DIR/patches/baseline.sha256" ] \
+    && [ -d "$ROOT_DIR/overlay/quickshell/ii" ]
+}
+
+download_file() {
+  local url="$1" out="$2"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 2 "$url" -o "$out"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$out" "$url"
+  else
+    return 127
+  fi
+}
+
+# Descarga el repositorio (tarball del branch por defecto), ejecuta su
+# install.sh con los mismos argumentos y limpia el directorio temporal.
+bootstrap_remote() {
+  command -v tar >/dev/null 2>&1 || die "Falta 'tar' para descargar y extraer el proyecto."
+  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    die "Para instalar con curl/wget hacen falta 'curl' o 'wget' y 'tar'."
+  fi
+
+  BOOTSTRAP_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ii-github-tab.XXXXXX")"
+  trap cleanup_bootstrap EXIT
+  trap 'exit 130' INT TERM
+  local archive="$BOOTSTRAP_TMP_DIR/repo.tar.gz"
+  local extracted="$BOOTSTRAP_TMP_DIR/src"
+
+  say "Descargando ii-github-tab desde: $ARCHIVE_URL"
+  if ! download_file "$ARCHIVE_URL" "$archive"; then
+    die "No se pudo descargar el proyecto desde $ARCHIVE_URL. Revisa tu conexión o define II_GITHUB_TAB_REPO=usuario/repo (o II_GITHUB_TAB_ARCHIVE_URL)."
+  fi
+
+  mkdir -p "$extracted"
+  if ! tar -xzf "$archive" --strip-components=1 -C "$extracted"; then
+    die "No se pudo extraer el archivo descargado."
+  fi
+  [ -f "$extracted/install.sh" ] \
+    || die "El archivo descargado no contiene install.sh; ¿es el repositorio correcto?"
+
+  say "Ejecutando el instalador descargado..."
+  local rc=0
+  if [ ! -t 0 ] && ( : </dev/tty ) 2>/dev/null; then
+    bash "$extracted/install.sh" "$@" </dev/tty || rc=$?
+  else
+    bash "$extracted/install.sh" "$@" || rc=$?
+  fi
+  cleanup_bootstrap
+  trap - EXIT INT TERM
+  return "$rc"
+}
 
 usage() {
   cat <<'EOF'
@@ -51,6 +126,15 @@ Requisitos:
   - Linux (autoinstalación de paquetes solo en Arch Linux / CachyOS)
   - python3, patch, cmp, sha256sum, awk, sed, find (se comprueban antes)
 
+Instalación rápida sin git:
+  curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh | bash -s -- --dry-run
+
+Si install.sh se ejecuta suelto, descarga el resto del proyecto a un directorio
+temporal. Para un fork u otro repo:  II_GITHUB_TAB_REPO=usuario/repo bash
+(o II_GITHUB_TAB_ARCHIVE_URL=<url-del-tarball>); la URL raw debe apuntar a la
+rama correcta (master/main).
+
 Tras instalar:
   1. Reinicia el shell:  Ctrl+Super+R
   2. Abre el sidebar izquierdo (Super+A) y entra en la pestaña GitHub.
@@ -64,6 +148,7 @@ EOF
 }
 
 # ── Argumentos ──────────────────────────────────────────────────────────────
+ORIGINAL_ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -y|--yes)      ASSUME_YES=1 ;;
@@ -88,6 +173,13 @@ done
 
 if [ "$PURGE" = 1 ] && [ "$MODE" != "uninstall" ]; then
   die "--purge solo se puede usar junto con --uninstall."
+fi
+
+# ── Modo suelto (curl | bash): descargar el repositorio y relanzar ──────────
+if ! repo_is_ready; then
+  rc=0
+  bootstrap_remote "${ORIGINAL_ARGS[@]}" || rc=$?
+  exit "$rc"
 fi
 
 # ── Localizar la instalación de Quickshell ii ───────────────────────────────

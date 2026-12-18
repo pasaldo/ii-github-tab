@@ -1,7 +1,8 @@
 # scripts/ — instalación, rollback y verificación
 
 > Punto de entrada recomendado para usuarios: **`../install.sh`** (instalación guiada con comprobación
-de entorno y dependencias) y **`../uninstall.sh`** (atajo de `../install.sh --uninstall`).
+> de entorno y dependencias; también funciona suelto vía `curl .../install.sh | bash`, descargando el
+> proyecto a un directorio temporal) y **`../uninstall.sh`** (atajo de `../install.sh --uninstall`).
 > Estos scripts son la base que invoca el instalador y también se pueden usar por separado.
 
 - `lib.sh` — rutas y funciones compartidas (hashes baseline, detección de parche aplicado).

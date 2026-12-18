@@ -38,10 +38,11 @@ Probado sobre **CachyOS / Arch Linux + Hyprland (Lua) + end-4 dots-hyprland** (c
   `awk`, `sed`, `find`, `grep`, `sort`.
 - Recomendados: `secret-tool` (`libsecret`) para guardar el token en el keyring, `jq` para la
   validación de JSON de `verify.sh` y `qs` de Quickshell (paquete AUR `quickshell-git`).
+- Solo para instalar con `curl` sin git: `curl` o `wget` y `tar`.
 
 ## Instalación
 
-### Desde GitHub
+### Desde GitHub con git
 
 ```bash
 git clone https://github.com/pasaldo/ii-github-tab.git
@@ -49,6 +50,45 @@ cd ii-github-tab
 ./install.sh --dry-run   # simulación: no modifica nada
 ./install.sh             # instala overlay + parches y verifica
 ```
+
+### Desde GitHub con curl (sin instalar git)
+
+**Opción 1 — descargar el archivo comprimido y ejecutar el instalador local:**
+
+```bash
+curl -fsSL https://github.com/pasaldo/ii-github-tab/archive/HEAD.tar.gz -o ii-github-tab.tar.gz
+mkdir -p ii-github-tab
+tar -xzf ii-github-tab.tar.gz --strip-components=1 -C ii-github-tab
+cd ii-github-tab
+./install.sh --dry-run
+./install.sh
+```
+
+**Opción 2 — instalador en una sola línea (sin descargar nada a mano):**
+
+```bash
+# Simulación previa (no modifica nada)
+curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh | bash -s -- --dry-run
+
+# Instalación real
+curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh | bash
+```
+
+En este modo `install.sh` detecta que se ejecuta suelto, descarga el resto del proyecto a un
+directorio temporal (con `curl` o `wget` + `tar`), ejecuta el instalador descargado con los mismos
+argumentos y borra el temporal al terminar. Requiere `curl` o `wget` y `tar`.
+
+- La URL `raw.githubusercontent.com/.../master/install.sh` debe apuntar a la rama donde esté el
+  archivo (si publicas en `main`, cambia `master` por `main`).
+- Para opciones, pásalas tras `--`: `... | bash -s -- --yes`, `... | bash -s -- --uninstall`, etc.
+- La descarga del proyecto usa `https://github.com/pasaldo/ii-github-tab/archive/HEAD.tar.gz`;
+  si usas un fork u otro nombre de repo, define `II_GITHUB_TAB_REPO=usuario/repo` antes de `bash`,
+  por ejemplo:
+
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh \
+    | II_GITHUB_TAB_REPO=usuario/ii-github-tab bash
+  ```
 
 `install.sh` es idempotente y se puede ejecutar repetidas veces (por ejemplo tras `git pull`):
 

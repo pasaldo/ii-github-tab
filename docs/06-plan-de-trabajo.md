@@ -46,11 +46,16 @@
 - [x] Añadir `install.sh` en la raíz: comprueba entorno (Linux, no root, end-4 en `~/.config/quickshell/ii`
       o `--qs-dir`), detecta dependencias y ofrece instalarlas con `pacman` en Arch/CachyOS (`--yes`,
       `--no-deps`, `--dry-run`, `--force`), aplica `scripts/apply.sh` y verifica con `scripts/verify.sh`.
+- [x] Soporte de instalación sin git con `curl`: descarga directa del tarball
+      (`archive/HEAD.tar.gz`) y ejecución en una línea (`curl .../install.sh | bash`), con
+      auto-descarga del proyecto en un directorio temporal (`II_GITHUB_TAB_REPO` /
+      `II_GITHUB_TAB_ARCHIVE_URL` como overrides).
 - [x] Añadir `uninstall.sh` como atajo de `install.sh --uninstall [--purge]`.
 - [x] Hacer el repositorio publicable en GitHub: `.gitignore`, README con instalación desde clon,
       opciones, actualización, desinstalación, resolución de problemas y pasos para subirlo.
 - [x] Probar el instalador en una copia temporal (instalar, reaplicar idempotente, verificar, revertir,
-      `--purge`, restaurar originales) y sobre la instalación real en modo `--dry-run`.
+      `--purge`, restaurar originales), en modo `curl | bash` con tarball local (simulación, instalación,
+      reinstalación y desinstalación) y sobre la instalación real en modo `--dry-run`.
 - [ ] Probar `./install.sh` en la sesión real: reiniciar con `Ctrl+Super+R` y validar visualmente la
       pestaña (contribuciones con hover y lista de actividad).
 
