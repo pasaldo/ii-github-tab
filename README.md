@@ -44,7 +44,7 @@ Probado sobre **CachyOS / Arch Linux + Hyprland (Lua) + end-4 dots-hyprland** (c
 ### Desde GitHub
 
 ```bash
-git clone https://github.com/TU_USUARIO/ii-github-tab.git
+git clone https://github.com/pasaldo/ii-github-tab.git
 cd ii-github-tab
 ./install.sh --dry-run   # simulación: no modifica nada
 ./install.sh             # instala overlay + parches y verifica
