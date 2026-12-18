@@ -17,10 +17,12 @@ El sidebar izquierdo ya es un contenedor de pestañas (`AI`, `Translator`, `Anim
 | `~/.config/quickshell/ii/modules/ii/sidebarLeft/github/GithubPage.qml` | Página raíz de la pestaña |
 | `.../github/GithubProfileHeader.qml` | Avatar, nombre, login, bio y botones (refrescar/abrir/ajustes) |
 | `.../github/GithubStatCard.qml` | Tarjetas de métricas (repositorios, seguidores, siguiendo) |
+| `.../github/GithubContributions.qml` | Panel de contribuciones: calendario de 53 semanas, total del último año y detalle por día al pasar el cursor |
+| `.../github/GithubActivityList.qml` / `GithubActivityItem.qml` | Actividad reciente normalizada (push, PRs, issues, estrellas…) con "ver más" |
 | `.../github/GithubRepoList.qml` / `GithubRepoItem.qml` | Lista de repositorios recientes |
 | `.../github/GithubSettings.qml` | Token, usuario público e intervalo desde la propia pestaña |
 | `~/.config/illogical-impulse/github/config.json` | Config propia (se crea al guardar) |
-| `~/.local/state/quickshell/user/github/cache.json` | Caché de respuestas API (se crea solo) |
+| `~/.local/state/quickshell/user/github/cache.json` | Caché de perfil, repositorios, eventos y contribuciones (se crea solo) |
 | `~/.config/quickshell/ii/scripts/github/fetch.py` | Script auxiliar (Python stdlib) que consulta la API y devuelve un JSON |
 | `assets/icons/github-symbolic.svg` | **Ya existe upstream**: se reutiliza en el header; no se crea archivo nuevo |
 

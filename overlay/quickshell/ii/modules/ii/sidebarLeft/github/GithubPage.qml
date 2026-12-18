@@ -165,7 +165,7 @@ Item {
                                 ? root.errorMessage
                                 : (GitHub.loading
                                     ? "Consultando la API de GitHub…"
-                                    : "Añade un token en Ajustes para ver tu perfil, repositorios y datos privados. También puedes configurar un usuario para el modo público.")
+                                    : "Añade un token en Ajustes para ver tu perfil, contribuciones, actividad, repositorios y datos privados. También puedes configurar un usuario para el modo público.")
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colSubtext
                             wrapMode: Text.Wrap
@@ -263,6 +263,17 @@ Item {
                         color: Appearance.colors.colSubtext
                         elide: Text.ElideRight
                     }
+                }
+
+                // ── Contributions & activity ────────────────────────────
+                GithubContributions {
+                    Layout.fillWidth: true
+                    visible: GitHub.hasAccountData
+                }
+
+                GithubActivityList {
+                    Layout.fillWidth: true
+                    visible: GitHub.hasAccountData
                 }
 
                 // ── Repositories ────────────────────────────────────────

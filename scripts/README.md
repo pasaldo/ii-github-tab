@@ -11,4 +11,5 @@
   proceso `qs` y presencia de token en keyring (sin imprimirlo).
 
 Ninguno reinicia Quickshell automáticamente. Destino por defecto: `~/.config/quickshell/ii`
-(se puede cambiar con `QS_DIR=...`). No se ha ejecutado nada sobre `~/.config` todavía.
+(se puede cambiar con `QS_DIR=...`). La Fase 1 ya se instaló; tras actualizar `overlay/` (por ejemplo,
+con el panel de contribuciones y la actividad) hay que volver a ejecutar `apply.sh` y reiniciar el shell.

@@ -2,11 +2,12 @@
 
 Pestaña de GitHub para el sidebar izquierdo del shell **end-4 (`ii`)** sobre Hyprland (CachyOS).
 
-> **Estado actual: Fase 1 implementada en este repositorio, pendiente de instalar.**
-> Todavía **no se ha modificado nada** en `~/.config`. El código de la pestaña, el script de consulta,
-> los parches mínimos y los scripts `apply` / `revert` / `verify` están en `overlay/`, `patches/` y
-> `scripts/`. Las pruebas de API y de aplicar/revertir sobre una copia temporal ya pasan; falta la
-> validación visual en una sesión Quickshell aislada y la instalación real (con aprobación).
+> **Estado actual: Fase 1 instalada en `~/.config/quickshell/ii` (18/12/2026) y ampliada con panel de
+> contribuciones y actividad reciente.**
+> El código fuente de la pestaña, el script de consulta, los parches mínimos y los scripts
+> `apply` / `revert` / `verify` viven en `overlay/`, `patches/` y `scripts/`. Los cambios posteriores
+> (contribuciones + actividad) están en el repo y se sincronizan en `~/.config` ejecutando de nuevo
+> `./scripts/apply.sh` + `Ctrl+Super+R`.
 
 ## Entorno detectado (18/12/2026)
 
@@ -34,6 +35,9 @@ Pestaña de GitHub para el sidebar izquierdo del shell **end-4 (`ii`)** sobre Hy
    - `~/.config/quickshell/ii/services/GitHub.qml` → singleton de datos/API (autodetectado por `import qs.services`).
    - Configuración propia en `~/.config/illogical-impulse/github/config.json` (no tocar `config.json` ni `Config.qml`
      en la primera fase) y caché en `~/.local/state/quickshell/user/github/`.
+   - La pestaña muestra perfil, métricas, **panel de contribuciones** (calendario de 53 semanas con detalle
+     por día al pasar el cursor), **actividad reciente** (eventos normalizados en español, con "ver más")
+     y repositorios recientes.
 3. **Dos parches upstream mínimos**: `SidebarLeftContent.qml` (botón + página + arreglo del placeholder e
    índice al desactivar) y `LeftSidebarButton.qml` (una línea, para que el botón de distro siga visible si
    GitHub es la única pestaña activa).
@@ -75,7 +79,7 @@ ii-github-tab/
 ~/.config/illogical-impulse/config.json       → no editar a mano; no meter claves que Config.qml no declare
 ```
 
-## Uso (cuando se apruebe la instalación)
+## Uso y actualización
 
 ```bash
 cd ~/Documentos/"Proyecto predeterminado"/ii-github-tab
@@ -85,12 +89,14 @@ cd ~/Documentos/"Proyecto predeterminado"/ii-github-tab
 ./scripts/revert.sh            # restaura upstream y retira los archivos nuevos
 ```
 
-Tras aplicar, reiniciar el shell con `Ctrl+Super+R`. El token PAT se guarda en el keyring del sistema
-(`secret-tool`, servicio `ii-github-tab`) desde el engranaje de la pestaña; nunca se escribe en JSON ni
-se pasa por argumentos de proceso. La configuración propia vive en
-`~/.config/illogical-impulse/github/config.json` (`enabled`, `username`, `refreshInterval`).
+La Fase 1 ya está instalada. Tras cambios en el repo (p. ej. contribuciones y actividad) vuelve a
+ejecutar `./scripts/apply.sh` para sincronizar `overlay/` y reinicia el shell con `Ctrl+Super+R`. El
+token PAT se guarda en el keyring del sistema (`secret-tool`, servicio `ii-github-tab`) desde el
+engranaje de la pestaña; nunca se escribe en JSON ni se pasa por argumentos de proceso. La configuración
+propia vive en `~/.config/illogical-impulse/github/config.json` (`enabled`, `username`,
+`refreshInterval`).
 
 ## Próximo paso
 
-Probar el QML en una copia aislada de Quickshell (con el shell principal detenido) y, con el visto bueno
-del usuario, ejecutar `./scripts/apply.sh` y reiniciar con `Ctrl+Super+R`.
+Aplicar los cambios de contribuciones/actividad con `./scripts/apply.sh`, reiniciar con `Ctrl+Super+R`
+y validar visualmente la pestaña en la sesión real.

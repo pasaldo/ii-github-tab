@@ -2,8 +2,9 @@
 
 ## Objetivo
 
-Ver el estado de la cuenta de GitHub dentro del sidebar izquierdo: perfil, métricas, repositorios y
-actividad/notificaciones, con estética end-4 (Material 3, paleta dinámica, claro/oscuro).
+Ver el estado de la cuenta de GitHub dentro del sidebar izquierdo: perfil, métricas, panel de
+contribuciones, actividad reciente y repositorios, con estética end-4 (Material 3, paleta dinámica,
+claro/oscuro).
 
 ## Autenticación
 
@@ -11,7 +12,7 @@ actividad/notificaciones, con estética end-4 (Material 3, paleta dinámica, cla
 |---|---|---|---|
 | Token PAT en keyring | Funciona ya (`secret-tool` presente); control de scopes | Hay que crear el token en GitHub | **Fase 1** |
 | `gh` CLI (`gh auth token`) | Cómodo si se instala `gh` | No está instalado ahora | Soportarlo si existe |
-| Anónimo (sin token) | Cero configuración | 60 req/h, solo datos públicos, sin notificaciones/privados/contribuciones precisas | Fallback |
+| Anónimo (sin token) | Cero configuración | 60 req/h, solo datos públicos, sin eventos privados | Fallback |
 
 - PAT recomendado: **fine-grained** de solo lectura (perfil público, repos públicos) o clásico con
   `read:user`, `repo` (si se quieren privados), `notifications` (si se quieren notificaciones).
@@ -33,12 +34,14 @@ Base: `https://api.github.com` con cabeceras `Accept: application/vnd.github+jso
 | Perfil | `GET /user` (autenticado) o `GET /users/{login}` | avatar_url, name, login, bio, public_repos, followers, following, html_url |
 | Repos | `GET /user/repos?sort=updated&per_page=12` o `GET /users/{login}/repos?...` | name, description, language, stargazers_count, forks_count, private, archived, updated_at, html_url |
 | Notificaciones | `GET /notifications` (requiere token + scope) | Solo mostrar contador/lista; no modificar |
-| Eventos/actividad | `GET /users/{login}/events/public?per_page=10` | Push/PR/issues recientes |
+| Eventos/actividad | `GET /users/{login}/events?per_page=20` (con token, incluye eventos privados propios) o `GET /users/{login}/events/public?per_page=20` (público) | Se normalizan a `{icon, summary, detail, repo, url, timestamp}` en español; se muestran 6 y "Ver más actividad" despliega los 20 |
 | Rate limit | Cabeceras `x-ratelimit-remaining`, `x-ratelimit-reset`, `x-ratelimit-limit` de cada respuesta | Mostrar aviso si queda poco; backoff |
-| Contribuciones | GraphQL `contributionsCollection` (`from`, `to`) | Requiere token; opcional Fase 2 |
+| Contribuciones | `GET https://github.com/users/{login}/contributions` (HTML público) | Se parsean celdas `data-date`/`data-level` (grid 7 días × 53 semanas) y tooltips para el conteo exacto por día + total "N contributions in the last year"; no consume cuota de la API y no requiere token |
 
-- Paginación: en Fase 1 se limita a `per_page=12`; "abrir perfil" enlaza a GitHub. El script implementado es
-  `scripts/github/fetch.py` (Python stdlib), que devuelve un único objeto JSON por stdout.
+- Paginación: `per_page=12` en repositorios y `per_page=20` en eventos; "abrir perfil" enlaza a GitHub.
+  El script implementado es `scripts/github/fetch.py` (Python stdlib), que devuelve un único objeto JSON
+  por stdout. En modo público son 3 peticiones a la API (perfil, repos, eventos) + la página HTML de
+  contribuciones; con token, 3 peticiones (eventos privados incluidos) + la página HTML.
 - Peticiones en un solo proceso (script `curl` + `jq` o un pequeño script Python) que devuelva un JSON
   agregado, para no lanzar 5 procesos por refresco; alternativa: un `Process` por endpoint. Decidir en Fase 1;
   preferible un script auxiliar (`scripts/github/fetch.py`, ya implementado) o `curl` con `-K -` para el token.
@@ -59,7 +62,10 @@ property string error: ""            // "", "no-token", "auth", "rate-limit", "n
 property string errorDetail: ""
 property var profile: ({})
 property var repos: []
+property var events: []              // eventos normalizados (icon, summary, detail, url, timestamp)
+property var contributions: null     // { total, from, to, weeks: [[7 celdas] × 53] } o null
 property var rate: ({})              // limit, remaining, reset (epoch s)
+property int cacheSchema: 2          // invalida cachés antiguas (Fase 1) y refresca al abrir
 property double lastUpdated: 0       // epoch ms
 property double lastAttempt: 0
 property bool hasCache: false
@@ -78,7 +84,11 @@ function setRefreshInterval(minutes)
   configurable (por defecto **10 min**) **solo si la pestaña está visible/activa**. El estado no depende
   de `Config.ready`.
 - **Caché**: `~/.local/state/quickshell/user/github/cache.json` vía `Directories.state + "/user/github"`; se
-  muestra al instante y se revalida en segundo plano. Solo contiene perfil, repos y rate limit: nunca el token.
+  muestra al instante y se revalida en segundo plano. Contiene perfil, repositorios, eventos,
+  contribuciones, avisos y rate limit (`schema: 2`): nunca el token. Una caché anterior sin `schema` se
+  considera obsoleta y se refresca al abrir la pestaña.
+- **Fallos parciales**: si fallan los eventos o el parseo de contribuciones se añade `"events"` o
+  `"contributions"` a `warnings` y el resto de la pestaña sigue funcionando con su tarjeta de aviso.
 - **Config**: `~/.config/illogical-impulse/github/config.json` con `FileView` + `JsonAdapter` propios
   (`enabled`, `username`, `refreshInterval`). `enabled: false` (requiere reiniciar el shell) oculta la
   pestaña; no se ofrece interruptor dentro de la propia pestaña porque al ocultarla se perdería el acceso
@@ -97,7 +107,17 @@ function setRefreshInterval(minutes)
 │  ┌────────┐ ┌────────┐ ┌────────┐        │
 │  │ Repos  │ │Seguid. │ │Sigui.  │        │  ← GithubStatCard
 │  └────────┘ └────────┘ └────────┘        │
-│  [Resumen] [Repos] [Actividad]           │  ← filtro interno opcional (no Toolbar principal)
+│  ┌────────────────────────────────────┐  │
+│  │ Contribuciones   138 en el año     │  │
+│  │ ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪  │  │  ← GithubContributions (heatmap 7×53)
+│  │ Menos ▪▪▪▪▪ Más   18 dic · 3 contr.│  │     hover por día (fecha + contribuciones)
+│  └────────────────────────────────────┘  │
+│  ┌────────────────────────────────────┐  │
+│  │ Actividad reciente        20 eventos│ │
+│  │ (commit) Envió cambios a main…     │  │  ← GithubActivityList / GithubActivityItem
+│  │          hace 2 h                  │  │     filas clicables (abren GitHub)
+│  │ (merge)  Fusionó el pull request…  │  │     6 visibles + "Ver más actividad (14)"
+│  └────────────────────────────────────┘  │
 │  ┌────────────────────────────────────┐  │
 │  │ repo-nombre   ● Lua   ★ 12  ⑂ 3    │  │  ← GithubRepoList (StyledFlickable)
 │  │ descripción corta…                 │  │
@@ -134,6 +154,8 @@ function setRefreshInterval(minutes)
 ## Fases de UI
 
 - **Fase 1 (MVP)**: perfil + stats + lista de repos + ajustes básicos (token/usuario/intervalo) + caché.
-- **Fase 2**: notificaciones, actividad reciente, grafo de contribuciones (GraphQL), atajo de teclado
-  opcional en `~/.config/hypr/custom/keybinds.lua` para abrir directo la pestaña, integración opcional con
+- **Ampliación implementada (18/12/2026)**: panel de contribuciones (calendario HTML público) y actividad
+  reciente normalizada (20 eventos, 6 visibles + "ver más").
+- **Fase 2 pendiente**: notificaciones (solo lectura), atajo de teclado opcional en
+  `~/.config/hypr/custom/keybinds.lua` para abrir directo la pestaña e integración opcional con
   `Config.qml`/ajustes.

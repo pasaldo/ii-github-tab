@@ -95,11 +95,17 @@ Ventaja de la Fase 1: menos superficie de parche, menos riesgo, y la app de ajus
   `secret-tool lookup service ii-github-tab` dentro de `scripts/github/fetch.py`.
 - **Nunca** se escribe en `config.json`, `cache.json`, logs ni argumentos de proceso (no aparece en
   `/proc/<pid>/cmdline`). `fetch.py` pasa el token a la API solo como cabecera HTTP en memoria.
-- La caché guarda perfil/repos (sin token). El script auxiliar usa solo la biblioteca estándar de Python.
+- La caché guarda perfil, repositorios, actividad y contribuciones (sin token; `schema: 2`). El script
+  auxiliar usa solo la biblioteca estándar de Python y el HTML público de contribuciones se pide sin
+  credenciales.
 - Alternativa opcional ya soportada: si no hay token en keyring, `fetch.py` prueba `gh auth token` si `gh`
   está instalado; si tampoco hay, usa el modo público con `--username` (60 peticiones/hora).
 
-## Comprobaciones antes de instalar (Fase 1)
+## Comprobaciones (Fase 1 y ampliaciones)
+
+> La Fase 1 ya se instaló. Para sincronizar cambios posteriores del repo (contribuciones y actividad):
+> `./scripts/apply.sh && ./scripts/verify.sh` y reiniciar con `Ctrl+Super+R`.
+
 
 1. `cp -a ~/.config/quickshell/ii /tmp/ii-backup-pre-github` o backup del proyecto.
 2. Probar con una config aislada `~/.config/quickshell/ii-gh-test` (copia) y `qs -c ii-gh-test` **solo con

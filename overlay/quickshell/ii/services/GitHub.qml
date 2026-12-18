@@ -40,11 +40,15 @@ Singleton {
     property string errorDetail: ""
     property var profile: ({})
     property var repos: []
+    property var events: []
+    property var contributions: null
     property var warnings: []
     property var rate: ({})
     property double lastUpdated: 0   // epoch ms
     property double lastAttempt: 0
     property bool hasCache: false
+    property int loadedCacheSchema: 0
+    readonly property int cacheSchema: 2
 
     // ── Keyring / token UI state ─────────────────────────────────────────
     property bool tokenExists: false
@@ -54,6 +58,10 @@ Singleton {
     // ── Derived values ───────────────────────────────────────────────────
     readonly property string displayName: root.profile.name || root.profile.login || root.username || "GitHub"
     readonly property bool hasAccountData: ((root.profile.login ?? "").length > 0)
+    readonly property bool hasContributions: root.contributions !== null
+        && typeof root.contributions === "object"
+        && Array.isArray(root.contributions.weeks)
+        && root.contributions.weeks.length > 0
 
     signal refreshed()
 
@@ -155,8 +163,13 @@ Singleton {
             root.authenticated = !!data.authenticated;
             root.profile = (data.profile && typeof data.profile === "object") ? data.profile : ({});
             root.repos = Array.isArray(data.repos) ? data.repos : [];
+            root.events = Array.isArray(data.events) ? data.events : [];
+            root.contributions = (data.contributions && typeof data.contributions === "object"
+                && Array.isArray(data.contributions.weeks)) ? data.contributions : null;
+            root.warnings = Array.isArray(data.warnings) ? data.warnings : [];
             root.rate = (data.rate && typeof data.rate === "object") ? data.rate : ({});
             root.lastUpdated = typeof data.lastUpdated === "number" ? data.lastUpdated : 0;
+            root.loadedCacheSchema = typeof data.schema === "number" ? data.schema : 1;
             root.hasCache = ((root.profile.login ?? "").length > 0) || root.repos.length > 0;
         } catch (e) {
             console.warn("[GitHub] Ignoring invalid cache:", e);
@@ -193,7 +206,7 @@ Singleton {
         const now = Date.now();
         if (now - root.lastAttempt < 5000) return;
         const intervalMs = Math.max(1, root.refreshInterval) * 60 * 1000;
-        if (root.hasCache && root.lastUpdated > 0
+        if (root.hasCache && root.loadedCacheSchema >= root.cacheSchema && root.lastUpdated > 0
                 && (now - root.lastUpdated) < intervalMs
                 && root.error === "") {
             return;
@@ -232,14 +245,22 @@ Singleton {
         root.authenticated = !!data.authenticated;
         root.profile = (data.profile && typeof data.profile === "object") ? data.profile : ({});
         root.repos = Array.isArray(data.repos) ? data.repos : [];
+        root.events = Array.isArray(data.events) ? data.events : [];
+        root.contributions = (data.contributions && typeof data.contributions === "object"
+            && Array.isArray(data.contributions.weeks)) ? data.contributions : null;
         root.warnings = Array.isArray(data.warnings) ? data.warnings : [];
         root.rate = (data.rate && typeof data.rate === "object") ? data.rate : ({});
         root.lastUpdated = data.fetchedAt || Date.now();
+        root.loadedCacheSchema = root.cacheSchema;
         root.hasCache = ((root.profile.login ?? "").length > 0) || root.repos.length > 0;
         root.saveCache({
+            schema: root.cacheSchema,
             authenticated: root.authenticated,
             profile: root.profile,
             repos: root.repos,
+            events: root.events,
+            contributions: root.contributions,
+            warnings: root.warnings,
             rate: root.rate,
             lastUpdated: root.lastUpdated
         });
@@ -333,7 +354,27 @@ Singleton {
         if (minutes < 60) return `hace ${minutes} min`;
         const hours = Math.floor(minutes / 60);
         if (hours < 24) return `hace ${hours} h`;
-        return `hace ${Math.floor(hours / 24)} d`;
+        const days = Math.floor(hours / 24);
+        if (days < 30) return `hace ${days} d`;
+        const months = Math.floor(days / 30);
+        if (months < 12) return `hace ${months} mes${months === 1 ? "" : "es"}`;
+        const years = Math.floor(days / 365);
+        return `hace ${years} año${years === 1 ? "" : "s"}`;
+    }
+
+    function formatNumber(value) {
+        const n = Number(value ?? 0);
+        if (!isFinite(n)) return "0";
+        return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+
+    function formatDay(iso) {
+        const parts = String(iso ?? "").split("-");
+        if (parts.length !== 3) return String(iso ?? "");
+        const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+        const month = parseInt(parts[1], 10) - 1;
+        const day = parseInt(parts[2], 10);
+        return `${day} ${months[month] ?? ""} ${parts[0]}`;
     }
 
     function rateResetLabel() {
