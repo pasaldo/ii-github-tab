@@ -104,7 +104,9 @@ Ventaja de la Fase 1: menos superficie de parche, menos riesgo, y la app de ajus
 ## Comprobaciones (Fase 1 y ampliaciones)
 
 > La Fase 1 ya se instaló. Para sincronizar cambios posteriores del repo (contribuciones y actividad):
-> `./scripts/apply.sh && ./scripts/verify.sh` y reiniciar con `Ctrl+Super+R`.
+> `./install.sh` (o `./scripts/apply.sh && ./scripts/verify.sh`) y reiniciar con `Ctrl+Super+R`.
+> El instalador `./install.sh` comprueba el entorno y las dependencias antes de llamar a `apply.sh`;
+> `./uninstall.sh` restaura el estado original.
 
 
 1. `cp -a ~/.config/quickshell/ii /tmp/ii-backup-pre-github` o backup del proyecto.

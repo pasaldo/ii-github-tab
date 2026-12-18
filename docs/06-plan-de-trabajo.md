@@ -42,6 +42,18 @@
 - [ ] Sincronizar con `./scripts/apply.sh`, verificar con `./scripts/verify.sh` y reiniciar con
       `Ctrl+Super+R`; validar visualmente el heatmap, el hover por día y la lista de actividad.
 
+### Instalador portable para GitHub (implementado)
+- [x] Añadir `install.sh` en la raíz: comprueba entorno (Linux, no root, end-4 en `~/.config/quickshell/ii`
+      o `--qs-dir`), detecta dependencias y ofrece instalarlas con `pacman` en Arch/CachyOS (`--yes`,
+      `--no-deps`, `--dry-run`, `--force`), aplica `scripts/apply.sh` y verifica con `scripts/verify.sh`.
+- [x] Añadir `uninstall.sh` como atajo de `install.sh --uninstall [--purge]`.
+- [x] Hacer el repositorio publicable en GitHub: `.gitignore`, README con instalación desde clon,
+      opciones, actualización, desinstalación, resolución de problemas y pasos para subirlo.
+- [x] Probar el instalador en una copia temporal (instalar, reaplicar idempotente, verificar, revertir,
+      `--purge`, restaurar originales) y sobre la instalación real en modo `--dry-run`.
+- [ ] Probar `./install.sh` en la sesión real: reiniciar con `Ctrl+Super+R` y validar visualmente la
+      pestaña (contribuciones con hover y lista de actividad).
+
 ### Fase 2 — Ampliaciones (opcional)
 - [ ] Notificaciones (solo lectura).
 - [ ] Atajo dedicado en `~/.config/hypr/custom/keybinds.lua` (p. ej. abrir sidebar + seleccionar GitHub).
@@ -68,8 +80,11 @@
 
 ```
 ii-github-tab/
+├── README.md    (guía de instalación y uso)
+├── install.sh   (instalador portable; comprueba entorno, aplica y verifica)
+├── uninstall.sh (atajo de install.sh --uninstall)
 ├── docs/        (esta documentación)
-├── overlay/     (espejo de ~/.config; se sincroniza con apply.sh)
+├── overlay/     (espejo de ~/.config; se sincroniza con apply.sh/install.sh)
 ├── patches/     (diffs mínimos contra el commit base + baseline.sha256)
 └── scripts/     (lib/apply/revert/verify)
 ```

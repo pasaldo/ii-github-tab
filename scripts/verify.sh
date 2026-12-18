@@ -58,7 +58,13 @@ done
 log ""
 
 # ── Bash syntax of project scripts ──────────────────────────────────────────
-for script in "$PROJECT_DIR/scripts/lib.sh" "$PROJECT_DIR/scripts/apply.sh" \
+if [ -x "$PROJECT_DIR/install.sh" ]; then
+  log "[instalador] ./install.sh presente y ejecutable"
+else
+  note_problem "Falta ./install.sh o no tiene permiso de ejecución en $PROJECT_DIR"
+fi
+for script in "$PROJECT_DIR/install.sh" "$PROJECT_DIR/uninstall.sh" \
+              "$PROJECT_DIR/scripts/lib.sh" "$PROJECT_DIR/scripts/apply.sh" \
               "$PROJECT_DIR/scripts/revert.sh" "$PROJECT_DIR/scripts/verify.sh"; do
   if [ -f "$script" ]; then
     if bash -n "$script"; then
@@ -106,6 +112,10 @@ log ""
 check_json() {
   local file="$1"
   [ -f "$file" ] || return 0
+  if ! command -v jq >/dev/null 2>&1; then
+    warn "jq no está instalado: no se puede validar $file"
+    return 0
+  fi
   if jq empty "$file" >/dev/null 2>&1; then
     log "[json] válido: $file"
   else

@@ -25,4 +25,4 @@ que `GitHub.qml` guarda en caché (`schema: 2`) junto con eventos y contribucion
 
 No se añade SVG de marca: se reutiliza `assets/icons/github-symbolic.svg` que ya existe en end-4, y la
 pestaña usa el Material Symbol `code`. Los parches a archivos existentes están en `../patches/`.
-Se instala y sincroniza con `../scripts/apply.sh`.
+Se instala y sincroniza con `../install.sh` o con `../scripts/apply.sh`.

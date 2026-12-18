@@ -1,5 +1,9 @@
 # scripts/ — instalación, rollback y verificación
 
+> Punto de entrada recomendado para usuarios: **`../install.sh`** (instalación guiada con comprobación
+de entorno y dependencias) y **`../uninstall.sh`** (atajo de `../install.sh --uninstall`).
+> Estos scripts son la base que invoca el instalador y también se pueden usar por separado.
+
 - `lib.sh` — rutas y funciones compartidas (hashes baseline, detección de parche aplicado).
 - `apply.sh` — valida el baseline, hace backup con timestamp en
   `~/.local/state/ii-github-tab/backups/`, copia `overlay/` y aplica los parches. Es idempotente.

@@ -1,65 +1,168 @@
 # ii-github-tab
 
-Pestaña de GitHub para el sidebar izquierdo del shell **end-4 (`ii`)** sobre Hyprland (CachyOS).
+Pestaña de **GitHub** para el sidebar izquierdo del shell **end-4 (`ii`)** sobre Hyprland
+(Quickshell). Muestra perfil, métricas, panel de contribuciones, actividad reciente, repositorios
+y ajustes integrados, con la estética Material 3 de end-4.
 
-> **Estado actual: Fase 1 instalada en `~/.config/quickshell/ii` (18/12/2026) y ampliada con panel de
-> contribuciones y actividad reciente.**
-> El código fuente de la pestaña, el script de consulta, los parches mínimos y los scripts
-> `apply` / `revert` / `verify` viven en `overlay/`, `patches/` y `scripts/`. Los cambios posteriores
-> (contribuciones + actividad) están en el repo y se sincronizan en `~/.config` ejecutando de nuevo
-> `./scripts/apply.sh` + `Ctrl+Super+R`.
+Probado sobre **CachyOS / Arch Linux + Hyprland (Lua) + end-4 dots-hyprland** (commit base
+`cbd6bd02`) con **Quickshell `0.3.2`** (`qs -c ii`).
 
-## Entorno detectado (18/12/2026)
+## Características
 
-| Componente | Valor |
+- **Perfil**: avatar, nombre, login, bio y acceso directo al perfil en GitHub.
+- **Métricas**: repositorios públicos, seguidores y siguiendo.
+- **Panel de contribuciones**: calendario de calor de 53 semanas × 7 días con total del último año.
+  Al pasar el cursor por un día muestra la fecha y el número exacto de contribuciones. Se obtiene
+  del HTML público de contribuciones de GitHub, sin consumir cuota de la API ni necesitar token.
+- **Actividad reciente**: hasta 20 eventos normalizados al español (pushes, estrellas, forks, issues,
+  pull requests, revisiones, releases, wiki…), con icono, resumen, detalle y tiempo relativo. Se
+  muestran los 6 más recientes y «Ver más actividad (N)» despliega el resto; al hacer clic abre el
+  evento en GitHub.
+- **Repositorios recientes**: lista clicable con lenguaje, estrellas, forks y descripción.
+- **Ajustes en la propia pestaña**: token PAT, usuario para modo público e intervalo de refresco.
+- **Credenciales seguras**: el token se guarda en el keyring del sistema (`secret-tool`, servicio
+  `ii-github-tab`); nunca se escribe en JSON, logs ni argumentos de proceso. Si no hay token se
+  intenta `gh auth token` y, si no, se usa el modo público con el usuario configurado.
+- **Caché y tolerancia a fallos**: caché local (`schema: 2`) para mostrar datos al instante; si
+  fallan los eventos o las contribuciones, el resto de la pestaña sigue funcionando con un aviso.
+- **No invasivo y reversible**: todo el código nuevo vive en archivos/carpetas nuevas; solo se
+  aplican dos parches mínimos a archivos de end-4, con backups y reversión en un comando.
+
+## Requisitos
+
+- **end-4/dots-hyprland** instalado y en funcionamiento en `~/.config/quickshell/ii`
+  (o indicar otra ruta con `--qs-dir`).
+- Linux. La autoinstalación de paquetes del sistema solo se ofrece en Arch Linux / CachyOS
+  (vía `pacman`).
+- Comandos obligatorios: `bash`, `python3`, `patch`, `cmp` (`diffutils`), `sha256sum` (`coreutils`),
+  `awk`, `sed`, `find`, `grep`, `sort`.
+- Recomendados: `secret-tool` (`libsecret`) para guardar el token en el keyring, `jq` para la
+  validación de JSON de `verify.sh` y `qs` de Quickshell (paquete AUR `quickshell-git`).
+
+## Instalación
+
+### Desde GitHub
+
+```bash
+git clone https://github.com/TU_USUARIO/ii-github-tab.git
+cd ii-github-tab
+./install.sh --dry-run   # simulación: no modifica nada
+./install.sh             # instala overlay + parches y verifica
+```
+
+`install.sh` es idempotente y se puede ejecutar repetidas veces (por ejemplo tras `git pull`):
+
+1. Localiza la instalación de end-4 (por defecto `~/.config/quickshell/ii`).
+2. Comprueba dependencias; si faltan en Arch/CachyOS, propone instalarlas con
+   `sudo pacman -S --needed` (siempre pregunta, salvo `--yes`; se puede evitar con `--no-deps`).
+3. Ejecuta `scripts/apply.sh`: valida el baseline de los archivos upstream, guarda copias de
+   seguridad con fecha en `~/.local/state/ii-github-tab/backups/`, copia `overlay/` y aplica los
+   dos parches mínimos.
+4. Ejecuta `scripts/verify.sh` para comprobar el estado.
+
+Al terminar, **reinicia el shell con `Ctrl+Super+R`** (o `killall qs && qs -c ii &`), abre el
+sidebar izquierdo con `Super+A` y entra en la pestaña **GitHub**. El instalador no reinicia
+Quickshell automáticamente.
+
+### Opciones de `install.sh`
+
+| Opción | Efecto |
 |---|---|
-| Distro | CachyOS / Arch Linux |
-| Compositor | Hyprland, configuración basada en **Lua** (`~/.config/hypr/hyprland.lua`) |
-| Shell | Quickshell `0.3.2` (paquete AUR `quickshell-git`), instancia `qs -c ii` |
-| Dotfiles | end-4/dots-hyprland, commit base `cbd6bd02` (clon en `~/.cache/dots-hyprland`) |
-| Config del shell | `~/.config/quickshell/ii/` (copia desplegada desde el repo de dots) |
-| Config de usuario | `~/.config/illogical-impulse/config.json` (lo gestiona `Config.qml`) |
-| Estado del shell | `~/.local/state/quickshell/user/` |
-| Backups del instalador | `~/ii-original-dots-backup/` |
-| Herramientas presentes | `curl`, `jq`, `secret-tool` (gnome-keyring), `python3` |
-| `gh` (GitHub CLI) | **No instalado** (se contempla como opcional) |
+| `--dry-run` | Muestra qué se haría sin modificar nada |
+| `--no-deps` | No intenta instalar paquetes del sistema |
+| `-y`, `--yes` | No pide confirmación para instalar paquetes |
+| `--qs-dir DIR` | Usa otra ruta de configuración de Quickshell `ii` |
+| `--force` | Aplica parches aunque upstream difiera del baseline (solo si aplican limpio) |
+| `--verify` | Solo comprueba el estado de la instalación |
+| `--uninstall` | Revierte la instalación (`--purge` borra también config y caché) |
+| `-V`, `--version` | Muestra la versión |
+| `-h`, `--help` | Muestra la ayuda |
 
-## Resumen de la propuesta
+### Instalación manual (equivale a lo anterior)
 
-1. **Una pestaña nueva en el sidebar izquierdo** (`SidebarLeftContent.qml` → `ToolbarTabBar` + `SwipeView`),
-   no un botón nuevo en la barra. El sidebar ya es el lugar donde viven AI, Translator y Anime, ya se abre
-   desde el icono izquierdo de la barra (`Super+A` / clic) y ya tiene toda la infraestructura de pestañas,
-   scroll y foco.
-2. **Código 100 % nuevo y aislado**:
-   - `~/.config/quickshell/ii/modules/ii/sidebarLeft/github/` → UI de la pestaña.
-   - `~/.config/quickshell/ii/services/GitHub.qml` → singleton de datos/API (autodetectado por `import qs.services`).
-   - Configuración propia en `~/.config/illogical-impulse/github/config.json` (no tocar `config.json` ni `Config.qml`
-     en la primera fase) y caché en `~/.local/state/quickshell/user/github/`.
-   - La pestaña muestra perfil, métricas, **panel de contribuciones** (calendario de 53 semanas con detalle
-     por día al pasar el cursor), **actividad reciente** (eventos normalizados en español, con "ver más")
-     y repositorios recientes.
-3. **Dos parches upstream mínimos**: `SidebarLeftContent.qml` (botón + página + arreglo del placeholder e
-   índice al desactivar) y `LeftSidebarButton.qml` (una línea, para que el botón de distro siga visible si
-   GitHub es la única pestaña activa).
-4. **Aplicación no destructiva**: scripts `apply` / `revert` / `verify` que hacen backup, comprueban la
-   versión upstream (hash) antes de parchear y permiten volver atrás en segundos. Las actualizaciones de
-   end-4 se hacen con `rsync -a` (sin `--delete`): los archivos nuevos sobreviven, pero los archivos
-   upstream modificados se sobrescriben → por eso todo el código vive en carpetas nuevas y el parche es mínimo.
-5. **Credenciales**: token de GitHub en el keyring (`secret-tool` / `KeyringStorage`), nunca en JSON ni en
-   argumentos de proceso visibles con `ps`.
+```bash
+./scripts/apply.sh --dry-run   # simula
+./scripts/apply.sh             # backup + overlay + parches (idempotente)
+./scripts/verify.sh            # solo lectura
+./scripts/revert.sh            # revierte y retira los archivos nuevos
+```
 
-## Estructura de esta carpeta
+### Estado en esta máquina
+
+La Fase 1 y la ampliación de contribuciones/actividad ya están instaladas en
+`~/.config/quickshell/ii` (18/12/2026). Tras cambios en el repositorio basta con
+`./scripts/apply.sh` (o `./install.sh`) y `Ctrl+Super+R`.
+
+## Uso
+
+1. Reinicia el shell: `Ctrl+Super+R`.
+2. Abre el sidebar izquierdo: `Super+A` y entra en la pestaña **GitHub** (icono `code`).
+3. Sin token funciona el **modo público**: abre el engranaje y escribe tu usuario de GitHub, o
+   edita `~/.config/illogical-impulse/github/config.json` (`username`).
+4. Para datos privados y actividad propia (incluidos eventos privados), guarda un **token PAT** en
+   el engranaje. Recomendado: token de solo lectura (fine-grained o clásico con `read:user`).
+   El token se guarda en el keyring del sistema (`secret-tool`, servicio `ii-github-tab`).
+
+Configuración propia en `~/.config/illogical-impulse/github/config.json` (no se toca
+`~/.config/illogical-impulse/config.json` ni `Config.qml`):
+
+- `enabled` (`true` por defecto): si se pone `false`, la pestaña se oculta tras reiniciar el shell.
+  No hay interruptor en la UI para no perder el acceso a los ajustes.
+- `username`: usuario para el modo público.
+- `refreshInterval`: minutos entre refrescos automáticos (por defecto 10).
+
+Caché en `~/.local/state/quickshell/user/github/cache.json` (`schema: 2`; nunca contiene el token).
+Si el archivo de caché es de una versión anterior, se refresca automáticamente al abrir la pestaña.
+
+## Actualizar y desinstalar
+
+```bash
+# Actualizar desde GitHub
+git pull
+./install.sh
+
+# Desinstalar conservando config, caché y token
+./uninstall.sh                 # o: ./install.sh --uninstall
+
+# Desinstalar borrando también config y caché de GitHub
+./uninstall.sh --purge         # el token del keyring se borra aparte:
+secret-tool clear service ii-github-tab
+```
+
+Backups, originales de upstream y lista de archivos instalados se guardan en
+`~/.local/state/ii-github-tab/`. Para desinstalar desde otra ruta: `--qs-dir DIR`.
+
+## Solución de problemas
+
+- **«No se encontró una instalación de end-4»**: instala primero
+  [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) o indica la ruta con
+  `./install.sh --qs-dir /ruta/a/quickshell/ii`.
+- **«… cambió respecto al baseline de end-4»**: tu end-4 se actualizó y los archivos que se
+  parchean ya no son el commit `cbd6bd02`. No se ha modificado nada. Si el parche sigue aplicando
+  limpio puedes usar `./install.sh --force`; si no, hay que regenerar los parches contra la nueva
+  versión (ver `docs/04-estrategia-anti-rotura.md`).
+- **La pestaña no aparece tras instalar**: reinicia el shell con `Ctrl+Super+R`; comprueba que
+  `qs -c ii` está en ejecución y que `enabled` no es `false` en la config.
+- **No se puede guardar el token**: falta `secret-tool` (paquete `libsecret` en Arch). Sin él
+  puedes seguir usando el modo público o `gh auth token`.
+- **Avisos de contribuciones o actividad**: son fallos parciales (red, API o cambio de HTML); el
+  resto de la pestaña sigue funcionando y se reintenta en el siguiente refresco.
+- **Verificar el estado**: `./install.sh --verify` (o `./scripts/verify.sh`).
+
+## Estructura del repositorio
 
 ```
 ii-github-tab/
 ├── README.md                          ← este archivo
+├── install.sh                         ← instalador (comprueba entorno, aplica y verifica)
+├── uninstall.sh                       ← atajo para revertir la instalación
 ├── docs/
 │   ├── 01-arquitectura-hyprland.md    ← cómo está montado Hyprland en Lua y dónde sí se puede tocar
 │   ├── 02-arquitectura-end4.md        ← barra, sidebar izquierdo, servicios, config y estado
-│   ├── 03-puntos-de-integracion.md    ← opciones A/B/C y archivos exactos a tocar
+│   ├── 03-puntos-de-integracion.md    ← opciones A/B/C y archivos exactos que se tocan
 │   ├── 04-estrategia-anti-rotura.md   ← backups, parches idempotentes, rollback y updates
 │   ├── 05-diseno-tab-github.md        ← API, autenticación, datos, UI y caché
-│   └── 06-plan-de-trabajo.md          ← fases, pruebas aisladas y decisiones pendientes
+│   └── 06-plan-de-trabajo.md          ← fases, pruebas y decisiones
 ├── overlay/                           ← archivos nuevos a copiar en ~/.config/quickshell/ii
 │   └── quickshell/ii/
 │       ├── services/GitHub.qml
@@ -69,34 +172,19 @@ ii-github-tab/
 └── scripts/                           ← lib.sh, apply.sh, revert.sh, verify.sh
 ```
 
-## Regla de oro de este proyecto
+End-4 no se modifica salvo dos parches mínimos: `modules/ii/sidebarLeft/SidebarLeftContent.qml`
+(botón de pestaña, página y ajuste del placeholder/índice) y `modules/ii/bar/LeftSidebarButton.qml`
+(una línea para que el botón de distro siga visible si GitHub es la única pestaña activa). Todo lo
+demás son archivos nuevos.
 
-```
-~/.config/hypr/hyprland.lua, hyprland/*.lua   → NUNCA editar (upstream)
-~/.config/hypr/custom/*.lua                   → archivos oficiales para personalizar (no se sobrescriben)
-~/.config/quickshell/ii/modules/**            → solo archivos nuevos + 1 parche mínimo documentado
-~/.config/quickshell/ii/services/GitHub.qml   → archivo nuevo (no hay que registrar nada)
-~/.config/illogical-impulse/config.json       → no editar a mano; no meter claves que Config.qml no declare
-```
-
-## Uso y actualización
+## Subir este repositorio a GitHub
 
 ```bash
-cd ~/Documentos/"Proyecto predeterminado"/ii-github-tab
-./scripts/apply.sh --dry-run   # simula: no modifica nada
-./scripts/apply.sh             # backup + copia overlay + parches (idempotente)
-./scripts/verify.sh            # comprueba estado; no modifica nada
-./scripts/revert.sh            # restaura upstream y retira los archivos nuevos
+cd ii-github-tab
+git remote add origin https://github.com/TU_USUARIO/ii-github-tab.git
+git push -u origin HEAD
 ```
 
-La Fase 1 ya está instalada. Tras cambios en el repo (p. ej. contribuciones y actividad) vuelve a
-ejecutar `./scripts/apply.sh` para sincronizar `overlay/` y reinicia el shell con `Ctrl+Super+R`. El
-token PAT se guarda en el keyring del sistema (`secret-tool`, servicio `ii-github-tab`) desde el
-engranaje de la pestaña; nunca se escribe en JSON ni se pasa por argumentos de proceso. La configuración
-propia vive en `~/.config/illogical-impulse/github/config.json` (`enabled`, `username`,
-`refreshInterval`).
-
-## Próximo paso
-
-Aplicar los cambios de contribuciones/actividad con `./scripts/apply.sh`, reiniciar con `Ctrl+Super+R`
-y validar visualmente la pestaña en la sesión real.
+Sustituye `TU_USUARIO` por tu usuario real y actualiza la URL del `git clone` de este README.
+El repositorio no contiene tokens ni configuración personal; `.gitignore` excluye `__pycache__` y
+archivos temporales.
