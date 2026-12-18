@@ -177,14 +177,3 @@ End-4 no se modifica salvo dos parches mínimos: `modules/ii/sidebarLeft/Sidebar
 (una línea para que el botón de distro siga visible si GitHub es la única pestaña activa). Todo lo
 demás son archivos nuevos.
 
-## Subir este repositorio a GitHub
-
-```bash
-cd ii-github-tab
-git remote add origin https://github.com/TU_USUARIO/ii-github-tab.git
-git push -u origin HEAD
-```
-
-Sustituye `TU_USUARIO` por tu usuario real y actualiza la URL del `git clone` de este README.
-El repositorio no contiene tokens ni configuración personal; `.gitignore` excluye `__pycache__` y
-archivos temporales.
