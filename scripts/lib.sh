@@ -37,6 +37,14 @@ current_hash() {
   sha256sum "$1" | awk '{print $1}'
 }
 
+# True si $2 es el hash de una versión anterior ya parcheada de $1
+# (registrada en patches/prior.sha256), para migrar instalaciones existentes.
+prior_hash_matches() {
+  local rel="$1" hash="$2"
+  [ -f "$PATCHES_DIR/prior.sha256" ] || return 1
+  awk -v f="$rel" -v h="$hash" '$1 == h && $2 == f { found=1 } END { exit !found }' "$PATCHES_DIR/prior.sha256"
+}
+
 # Succeeds if the patch is already applied to $QS_DIR (reverse dry-run).
 patch_is_applied() {
   local i="$1"

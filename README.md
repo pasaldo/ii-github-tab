@@ -27,6 +27,9 @@ Probado sobre **CachyOS / Arch Linux + Hyprland (Lua) + end-4 dots-hyprland** (c
   fallan los eventos o las contribuciones, el resto de la pestaña sigue funcionando con un aviso.
 - **No invasivo y reversible**: todo el código nuevo vive en archivos/carpetas nuevas; solo se
   aplican dos parches mínimos a archivos de end-4, con backups y reversión en un comando.
+- **Se adapta al ancho del sidebar**: la barra de pestañas se escala automáticamente si no cabe
+  (al añadir pestañas o con traducciones largas) y la página de GitHub ajusta el calendario de
+  contribuciones, textos y tarjetas al ancho disponible sin salirse de los márgenes del panel.
 
 ## Requisitos
 
@@ -104,6 +107,41 @@ Al terminar, **reinicia el shell con `Ctrl+Super+R`** (o `killall qs && qs -c ii
 sidebar izquierdo con `Super+A` y entra en la pestaña **GitHub**. El instalador no reinicia
 Quickshell automáticamente.
 
+### Actualizar desde una versión anterior
+
+Si ya tenías instalada una versión anterior de ii-github-tab, actualiza con el mismo método que
+usaste para instalar; **no hace falta desinstalar antes** y se conservan la configuración
+(`~/.config/illogical-impulse/github/config.json`), la caché y el token guardado en el keyring.
+
+**Si instalaste con git:**
+
+```bash
+cd ii-github-tab
+git pull
+./install.sh --dry-run   # opcional: muestra qué se actualizaría sin tocar nada
+./install.sh             # sincroniza overlay y parches, y verifica
+```
+
+**Si instalaste con curl (tarball o one-liner):**
+
+```bash
+# Opción en una sola línea (nueva versión)
+curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh | bash
+
+# O bien: descarga de nuevo el tarball y ejecuta ./install.sh (ver «Desde GitHub con curl»)
+```
+
+`install.sh` es idempotente. Al actualizar desde una versión anterior detecta si un archivo
+parcheado procede de la versión previa, guarda una copia de seguridad en
+`~/.local/state/ii-github-tab/backups/`, restaura el original de end-4 y vuelve a aplicar el
+parche actualizado (los archivos nuevos del overlay simplemente se sobrescriben si cambiaron).
+Si el instalador avisa de que no encuentra el original de un parche antiguo, ejecuta
+`./scripts/revert.sh` (conserva config, caché y token), restaura el archivo desde end-4 y vuelve
+a lanzar `./install.sh`.
+
+Al terminar, reinicia el shell con `Ctrl+Super+R` y comprueba el estado con `./install.sh --verify`
+(o `./scripts/verify.sh`). No se toca `Config.qml` ni la configuración general de end-4.
+
 ### Opciones de `install.sh`
 
 | Opción | Efecto |
@@ -129,8 +167,8 @@ Quickshell automáticamente.
 
 ### Estado en esta máquina
 
-La Fase 1 y la ampliación de contribuciones/actividad ya están instaladas en
-`~/.config/quickshell/ii` (18/12/2026). Tras cambios en el repositorio basta con
+La versión 1.2.0 (Fase 1, contribuciones/actividad y panel responsive) está instalada en
+`~/.config/quickshell/ii` (20/12/2026). Tras cambios en el repositorio basta con
 `./scripts/apply.sh` (o `./install.sh`) y `Ctrl+Super+R`.
 
 ## Uso
@@ -157,9 +195,12 @@ Si el archivo de caché es de una versión anterior, se refresca automáticament
 ## Actualizar y desinstalar
 
 ```bash
-# Actualizar desde GitHub
+# Actualizar desde GitHub (conserva config, caché y token)
 git pull
 ./install.sh
+
+# Actualizar sin git (misma versión, sin desinstalar)
+curl -fsSL https://raw.githubusercontent.com/pasaldo/ii-github-tab/master/install.sh | bash
 
 # Desinstalar conservando config, caché y token
 ./uninstall.sh                 # o: ./install.sh --uninstall

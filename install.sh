@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 SELF_SOURCE="${BASH_SOURCE[0]:-}"
 ROOT_DIR=""
 if [ -n "$SELF_SOURCE" ] && [ -f "$SELF_SOURCE" ]; then
@@ -141,7 +141,8 @@ Tras instalar:
   3. Opcional: engranaje -> guarda un token PAT en el keyring para datos
      privados; sin token funciona el modo público (usuario en el engranaje).
 
-Actualizar:      git pull && ./install.sh
+Actualizar:      git pull && ./install.sh   (también desde versiones anteriores;
+                 conserva config, caché y token del keyring)
 Desinstalar:     ./uninstall.sh   (o ./install.sh --uninstall)
 Verificar:       ./install.sh --verify
 EOF

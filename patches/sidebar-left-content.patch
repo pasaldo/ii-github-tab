@@ -35,7 +35,46 @@
      function focusActiveItem() {
          swipeView.currentItem.forceActiveFocus()
      }
-@@ -86,8 +99,9 @@
+@@ -47,15 +60,29 @@
+         }
+         spacing: sidebarPadding
+ 
+-        Toolbar {
+-            visible: tabButtonList.length > 0
+-            Layout.alignment: Qt.AlignHCenter
+-            enableShadow: false
+-            ToolbarTabBar {
+-                id: tabBar
+-                Layout.alignment: Qt.AlignHCenter
+-                tabButtonList: root.tabButtonList
+-                currentIndex: swipeView.currentIndex
++        Item {
++            id: toolbarContainer
++            visible: root.tabButtonList.length > 0
++            Layout.fillWidth: true
++            Layout.minimumWidth: 0
++            implicitHeight: toolbar.implicitHeight * toolbar.scale
++
++            Toolbar {
++                id: toolbar
++                width: implicitWidth
++                height: implicitHeight
++                anchors.centerIn: parent
++                enableShadow: false
++                // Escala la barra de pestañas si no cabe en el ancho disponible
++                // (por ejemplo, al añadir más pestañas o con traducciones largas).
++                scale: Math.min(1, toolbarContainer.width / Math.max(1, implicitWidth))
++                transformOrigin: Item.Center
++                ToolbarTabBar {
++                    id: tabBar
++                    Layout.alignment: Qt.AlignHCenter
++                    tabButtonList: root.tabButtonList
++                    currentIndex: swipeView.currentIndex
++                }
+             }
+         }
+ 
+@@ -86,8 +113,9 @@
                  contentChildren: [
                      ...(root.aiChatEnabled ? [aiChat.createObject()] : []),
                      ...(root.translatorEnabled ? [translator.createObject()] : []),
@@ -47,7 +86,7 @@
                  ]
              }
          }
-@@ -105,6 +119,10 @@
+@@ -105,6 +133,10 @@
              Anime {}
          }
          Component {

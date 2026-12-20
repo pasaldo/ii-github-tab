@@ -87,14 +87,16 @@ Item {
         opacity: root.settingsOpen ? 0 : 1
 
         StyledFlickable {
+            id: pageFlickable
             Layout.fillWidth: true
             Layout.fillHeight: true
+            contentWidth: width
             contentHeight: contentColumn.implicitHeight
             clip: true
 
             ColumnLayout {
                 id: contentColumn
-                anchors.fill: parent
+                width: pageFlickable.width
                 spacing: 10
 
                 GithubProfileHeader {
@@ -258,6 +260,7 @@ Item {
 
                     StyledText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: GitHub.loading ? "Actualizando…" : root.statusText
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext
@@ -289,13 +292,14 @@ Item {
                     visible: GitHub.hasAccountData && (GitHub.lastUpdated > 0 || root.showRate)
 
                     StyledText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: GitHub.profile.html_url
                             ? GitHub.profile.html_url.replace("https://", "")
                             : ""
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         color: Appearance.colors.colSubtext
                         elide: Text.ElideRight
-                        Layout.fillWidth: true
                     }
                     StyledText {
                         visible: root.showRate

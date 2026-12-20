@@ -1,0 +1,4 @@
+# Hashes de archivos upstream parcheados por versiones anteriores de ii-github-tab.
+# apply.sh los usa para restaurar el original (desde upstream-originals) y volver
+# a aplicar el parche actualizado tras actualizar el paquete.
+c571099c4456a52c2408d831a99fdef6aabf9bac6346339d27f7f2ec8ef82ec5  modules/ii/sidebarLeft/SidebarLeftContent.qml

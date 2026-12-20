@@ -31,6 +31,7 @@ command -v secret-tool >/dev/null 2>&1 || warn "secret-tool no está instalado: 
 # ── 1. Validate patches against baseline ────────────────────────────────────
 declare -a NEED_APPLY=()
 declare -a ALREADY_APPLIED=()
+declare -a UPGRADE_NOW=()
 
 for i in "${!PATCH_NAMES[@]}"; do
   name="${PATCH_NAMES[$i]}"
@@ -54,6 +55,15 @@ for i in "${!PATCH_NAMES[@]}"; do
   if [ "$actual" = "$expected" ]; then
     patch_can_apply "$i" || die "El parche $name no aplica limpiamente sobre $rel (¿espacios/CRLF?)."
     NEED_APPLY+=("$i")
+  elif prior_hash_matches "$rel" "$actual"; then
+    orig_backup="$ORIG_UPSTREAM_DIR/$rel"
+    if [ -f "$orig_backup" ] && [ "$(current_hash "$orig_backup")" = "$expected" ]; then
+      log "[upgrade] $rel procede de una versión anterior de ii-github-tab; se restaurará el original y se aplicará el parche actualizado."
+      UPGRADE_NOW+=("$i")
+      NEED_APPLY+=("$i")
+    else
+      die "$rel procede de una versión anterior de ii-github-tab, pero no hay copia original válida en $ORIG_UPSTREAM_DIR. Restaura $rel desde end-4 (o ejecuta ./scripts/revert.sh) y vuelve a ejecutar ./install.sh."
+    fi
   elif patch_can_apply "$i"; then
     if [ "${FORCE:-0}" = "1" ]; then
       warn "$rel cambió respecto al baseline, pero el parche aún aplica limpio; FORCE=1, continúo."
@@ -82,7 +92,11 @@ if [ "$DRY_RUN" = "1" ]; then
   log "── Simulación (--dry-run), no se modifica nada ──"
   for i in "${!PATCH_NAMES[@]}"; do
     if printf '%s\n' "${NEED_APPLY[@]}" | grep -qx "$i"; then
-      log "aplicaría parche: ${PATCH_NAMES[$i]} (${PATCH_RELS[$i]})"
+      if printf '%s\n' "${UPGRADE_NOW[@]}" | grep -qx "$i"; then
+        log "actualizaría parche (desde versión anterior): ${PATCH_NAMES[$i]} (${PATCH_RELS[$i]})"
+      else
+        log "aplicaría parche: ${PATCH_NAMES[$i]} (${PATCH_RELS[$i]})"
+      fi
     else
       log "parche ya aplicado: ${PATCH_NAMES[$i]} (${PATCH_RELS[$i]})"
     fi
@@ -175,6 +189,13 @@ for i in "${NEED_APPLY[@]}"; do
   target="$QS_DIR/$rel"
   pfile="$(patch_file "$name")"
   orig="$ORIG_UPSTREAM_DIR/$rel"
+
+  if printf '%s\n' "${UPGRADE_NOW[@]}" | grep -qx "$i"; then
+    mkdir -p "$STATE_DIR/backups/$BACKUP_TS/$(dirname "$rel")"
+    cp -a "$target" "$STATE_DIR/backups/$BACKUP_TS/$rel"
+    cp -a "$orig" "$target"
+    log "[upgrade] original restaurado antes de reaplicar: $rel (copia previa en $STATE_DIR/backups/$BACKUP_TS/$rel)"
+  fi
 
   if ! patch -p1 -s --no-backup-if-mismatch -r - -d "$QS_DIR" < "$pfile"; then
     warn "Falló la aplicación de $name; restaurando $rel"

@@ -11,7 +11,7 @@ Rectangle {
     property string value: "—"
 
     Layout.fillWidth: true
-    Layout.minimumWidth: 80
+    Layout.minimumWidth: 0
     implicitHeight: statRow.implicitHeight + 20
     radius: Appearance.rounding.normal
     color: Appearance.colors.colLayer2
@@ -34,6 +34,7 @@ Rectangle {
 
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             spacing: -2
 
             StyledText {

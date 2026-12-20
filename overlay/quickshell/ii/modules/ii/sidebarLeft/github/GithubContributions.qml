@@ -20,6 +20,25 @@ Rectangle {
     readonly property int total: (root.contribData && typeof root.contribData.total === "number")
         ? root.contribData.total : 0
 
+    // El calendario se adapta al ancho real de la tarjeta: primero reduce el
+    // tamaño de celda (hasta 2 px) y, si aún no cabe, reduce la separación.
+    readonly property real gridAvailableWidth: Math.max(0, cardColumn.width)
+    readonly property int cellGapUsed: {
+        const n = root.weekCount;
+        if (n <= 0) return 0;
+        for (let gap = root.cellGap; gap >= 0; gap--) {
+            if (Math.floor((root.gridAvailableWidth - (n - 1) * gap) / n) >= 2)
+                return gap;
+        }
+        return 0;
+    }
+    readonly property real cellSize: {
+        const n = root.weekCount;
+        if (n <= 0) return 0;
+        const size = Math.floor((root.gridAvailableWidth - (n - 1) * root.cellGapUsed) / n);
+        return Math.max(1, Math.min(9, size));
+    }
+
     Layout.fillWidth: true
     implicitHeight: cardColumn.implicitHeight + 24
     radius: Appearance.rounding.normal
@@ -66,10 +85,12 @@ Rectangle {
             }
             StyledText {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: "Contribuciones"
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer2
+                elide: Text.ElideRight
             }
             StyledText {
                 visible: GitHub.hasContributions
@@ -95,21 +116,17 @@ Rectangle {
         Row {
             id: gridRow
             visible: GitHub.hasContributions
-            spacing: root.cellGap
+            Layout.alignment: Qt.AlignHCenter
+            spacing: root.cellGapUsed
 
-            readonly property real cellSize: {
-                const n = root.weekCount;
-                if (n <= 0) return 0;
-                const available = Math.max(120, cardColumn.width - (n - 1) * root.cellGap);
-                return Math.max(3, Math.min(9, Math.floor(available / n)));
-            }
+            readonly property real cellSize: root.cellSize
 
             Repeater {
                 model: root.weekCount
                 delegate: Column {
                     id: weekColumn
                     required property int index
-                    spacing: root.cellGap
+                    spacing: root.cellGapUsed
 
                     Repeater {
                         model: 7
@@ -171,14 +188,22 @@ Rectangle {
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 color: Appearance.colors.colSubtext
             }
-            Item { Layout.fillWidth: true }
-            StyledText {
-                Layout.maximumWidth: 210
-                text: root.hoverText()
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignRight
+            Item {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                implicitHeight: hoverLabel.implicitHeight
+
+                StyledText {
+                    id: hoverLabel
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(parent.width, 210)
+                    text: root.hoverText()
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: Appearance.colors.colSubtext
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignRight
+                }
             }
         }
     }

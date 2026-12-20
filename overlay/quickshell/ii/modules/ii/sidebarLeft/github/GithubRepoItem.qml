@@ -98,6 +98,8 @@ RippleButton {
 
             RowLayout {
                 visible: root.language.length > 0
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 spacing: 4
                 Rectangle {
                     implicitWidth: 8
@@ -106,9 +108,12 @@ RippleButton {
                     color: Appearance.colors.colPrimary
                 }
                 StyledText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     text: root.language
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     color: Appearance.colors.colSubtext
+                    elide: Text.ElideRight
                 }
             }
 
@@ -142,7 +147,6 @@ RippleButton {
                 }
             }
 
-            Item { Layout.fillWidth: true }
         }
     }
 }

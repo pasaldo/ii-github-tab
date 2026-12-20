@@ -12,6 +12,8 @@ Rectangle {
 
     signal closeRequested()
 
+    property real padding: 4
+
     anchors.fill: parent
     color: Appearance.colors.colLayer1
     radius: Appearance.rounding.normal
@@ -24,6 +26,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
+        anchors.margins: root.padding
         spacing: 10
 
         // ── Header ──────────────────────────────────────────────────────
@@ -38,7 +41,9 @@ Rectangle {
             }
             StyledText {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: "Ajustes de GitHub"
+                elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.large
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer1
@@ -65,14 +70,16 @@ Rectangle {
         }
 
         StyledFlickable {
+            id: settingsFlickable
             Layout.fillWidth: true
             Layout.fillHeight: true
+            contentWidth: width
             contentHeight: settingsColumn.implicitHeight
             clip: true
 
             ColumnLayout {
                 id: settingsColumn
-                anchors.fill: parent
+                width: settingsFlickable.width
                 spacing: 10
 
                 // ── Token ───────────────────────────────────────────────
@@ -124,6 +131,7 @@ Rectangle {
                         MaterialTextField {
                             id: tokenField
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             implicitHeight: 38
                             echoMode: TextInput.Password
                             placeholderText: GitHub.tokenExists
@@ -250,6 +258,7 @@ Rectangle {
                             MaterialTextField {
                                 id: usernameField
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 implicitHeight: 38
                                 placeholderText: "usuario de GitHub"
                                 text: GitHub.username
